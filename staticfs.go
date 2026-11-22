@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"path"
 	"regexp"
@@ -82,7 +83,62 @@ func (h dlAttachmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if inlineExtRe.MatchString(name) {
 			disposition = "inline"
 		}
-		w.Header().Set("Content-Disposition", disposition+"; filename=\""+name+"\"")
+		// 只在成功响应上挂 Content-Disposition：404/403 这类错误响应如果也带
+		// attachment，浏览器不会渲染错误页，而是把它交给下载管理器并最终报
+		// net::ERR_INVALID_RESPONSE——用户看到的是"站点无法访问"，而不是 404。
+		// 因此把头的写入推迟到 WriteHeader 时按状态码决定。
+		h.inner.ServeHTTP(&deferredDispositionWriter{
+			ResponseWriter: w,
+			disposition:    disposition + "; filename=\"" + name + "\"",
+		}, r)
+		return
 	}
 	h.inner.ServeHTTP(w, r)
+}
+
+// deferredDispositionWriter 在首个 2xx 响应头写出时才附加 Content-Disposition，
+// 使 3xx/4xx/5xx 保持为不带 attachment 的普通响应——错误页才能被浏览器正常渲染。
+type deferredDispositionWriter struct {
+	http.ResponseWriter
+	disposition string
+	wroteHeader bool
+}
+
+func (w *deferredDispositionWriter) WriteHeader(code int) {
+	if w.wroteHeader {
+		return
+	}
+	w.wroteHeader = true
+	if code >= 200 && code < 300 {
+		w.ResponseWriter.Header().Set("Content-Disposition", w.disposition)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *deferredDispositionWriter) Write(p []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+// ReadFrom 透传给底层 writer，保住大文件（视频）走 sendfile 的快路径。
+func (w *deferredDispositionWriter) ReadFrom(src io.Reader) (int64, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if rf, ok := w.ResponseWriter.(io.ReaderFrom); ok {
+		return rf.ReadFrom(src)
+	}
+	return io.Copy(w.ResponseWriter, src)
+}
+
+// Flush 透传，Range/流式响应不受影响。
+func (w *deferredDispositionWriter) Flush() {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
