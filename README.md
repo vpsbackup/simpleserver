@@ -12,7 +12,7 @@
 | `/` | 主页（各机器页脚品牌不同，`index.html` 不随部署脚本同步） | 公开 |
 | `/dilfish.html` | 站点私有入口：登录 / 工具导航 | 公开（写操作需登录） |
 | `/t` | 留言 / 临时记事板（卡片列表、新增、删除、拷贝） | 读公开，写需登录 |
-| `/upload` | 上传 + 文件管理合一页（进度条、文件列表、删除、拷贝链接） | 页面公开，操作需登录 |
+| `/upload` | 上传 + 文件管理合一页（进度条、文件列表、删除、拷贝链接） | 公开 |
 | `/dns.html` | DNS 工具：递归解析 + `dig +trace` 式迭代追踪 | 公开 |
 | `/status.html` | 机器状态：主机/CPU/内存/磁盘/流量/TLS 证书到期（30s 自动刷新） | 公开 |
 | `/agent.html` | AI 助手（对话与模型代理，依赖 `/v1/agentproxy/`） | 公开，代理需登录 |
@@ -24,7 +24,7 @@
 | 端点 | 说明 | 鉴权 |
 |---|---|---|
 | `GET /api/t/list`、`POST /api/t`、`POST /api/t/delete` | 留言板增删查 | 读公开 / 写需登录 |
-| `GET /api/files/list`、`POST /api/files/delete` | 上传目录文件列表 / 删除 | 需登录 |
+| `GET /api/files/list`、`POST /api/files/delete`、`POST /api/files/upload` | 上传目录文件列表 / 删除 / 上传 | 公开 |
 | `GET /api/dns/query?name=&type=&resolver=` | 单次 DNS 递归查询 | 公开 |
 | `GET /api/dns/trace?name=&type=` | DNS 迭代追踪（根 → TLD → 权威） | 公开 |
 | `GET /healthz` | 存活 + 版本 + 主机/内存/磁盘/流量/证书到期（探针友好）；匿名返回 `ok`/`uptime`/`vcs_revision`，host/disks/cert 详情需登录或 `X-Site-Token` | 公开（详情鉴权） |
@@ -37,13 +37,15 @@
 
 `static_dir` 指向的目录由 `staticNoDirFS`（见 `staticfs.go`）伺服：
 
-- **永远不会生成目录列表**：访问没有 `index.html` 的目录返回 404（如 `/dl/`、
-  `/pass/`），防止上传目录被匿名浏览；
+- **永远不会生成目录列表**：访问没有 `index.html` 的目录返回 404；
 - 有 `index.html` 的目录（含站点根 `/`）正常返回该页；
-- 普通文件请求（如 `/dl/<随机名>.txt`、`/agent.html`）不受影响。
+- 普通文件请求（如 `/agent.html`）不受影响。
 
-因此往 `static_dir` 下放任何新目录都是安全的；要做一个可浏览的目录页，放一个
-`index.html` 进去即可。上传文件靠随机文件名 + 目录不可枚举 + 管理器鉴权三层配合。
+上传目录 `/dl/` 不走 `staticNoDirFS`，直接用 `http.FileServer` 的默认行为：
+目录列表、`Content-Type`、`Content-Disposition` 都由 Go 标准库决定。
+
+`/upload`、`/dl/` 和 `/api/files/*` 全部不做鉴权，任何人都能上传、下载、列出和
+删除文件；其余写操作和 `/tracer`、`/v1/agentproxy/*` 仍需登录。
 
 ## 配置
 

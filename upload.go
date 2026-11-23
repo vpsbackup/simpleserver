@@ -73,10 +73,10 @@ func ApiFilesDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // ApiFilesUpload store one multipart file and answer with its on-disk name.
-// post only. Same auth, quota, per-file cap and failure cleanup as /upload,
-// but the response is machine readable so a client can keep the name and use
-// it later for /dl/<name> or /api/files/delete. Always json, no Accept
-// negotiation: a client that wants the name gets it or gets a plain error.
+// post only. Same quota, per-file cap and failure cleanup as /upload, but the
+// response is machine readable so a client can keep the name and use it later
+// for /dl/<name> or /api/files/delete. Always json, no Accept negotiation: a
+// client that wants the name gets it or gets a plain error.
 func ApiFilesUpload(w http.ResponseWriter, r *http.Request) {
 	log.Println("request is:", r.Method, r.RequestURI)
 	if r.Method != http.MethodPost {

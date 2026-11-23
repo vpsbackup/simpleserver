@@ -275,7 +275,9 @@ Fields:
       Put pages like agent.html under this directory.
   auth_password         string   default ""
       Site login password. Empty disables auth.
-      When set, protects POST /upload, POST /t, and /v1/agentproxy/*.
+      When set, protects POST /t, /tracer, and /v1/agentproxy/*.
+      /upload, /dl and /api/files/* stay public: file upload/download/list/delete
+      need no login.
   cookie_pass           string   default ""
       Secret used to sign the login cookie (ss_auth). Required if auth_password is set.
       Must be different from auth_password.

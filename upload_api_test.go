@@ -181,7 +181,7 @@ func TestApiFilesUploadLimits(t *testing.T) {
 	invariants(t, u, 0)
 }
 
-func TestApiFilesUploadNeedsAuth(t *testing.T) {
+func TestApiFilesUploadIsPublic(t *testing.T) {
 	enableTestAuth(t)
 	dir := t.TempDir()
 	oldSvc := uploadService
@@ -199,18 +199,11 @@ func TestApiFilesUploadNeedsAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// No cookie and no X-Site-Token: /api/files/upload is public.
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, apiUploadRequest(t, "store.20261111.2030.totp", "ciphertext"))
-	if rr.Code != http.StatusUnauthorized {
-		t.Fatalf("no token status = %d body = %q want 401", rr.Code, rr.Body.String())
-	}
-
-	req := apiUploadRequest(t, "store.20261111.2030.totp", "ciphertext")
-	req.Header.Set("X-Site-Token", "site-pass-123")
-	rr = httptest.NewRecorder()
-	mux.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
-		t.Fatalf("token status = %d body = %q", rr.Code, rr.Body.String())
+		t.Fatalf("anonymous status = %d body = %q", rr.Code, rr.Body.String())
 	}
 	got := decodeUploadJSON(t, rr)
 	if got.URL != "https://arm.test/dl/"+got.Name {

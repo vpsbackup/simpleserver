@@ -50,21 +50,24 @@ func TestNeedsAuthPaths(t *testing.T) {
 		path   string
 		want   bool
 	}{
-		{"POST", "/upload", true},
+		{"POST", "/upload", false},
 		{"GET", "/upload", false},
+		{"PUT", "/upload", false},
+		{"GET", "/dl/", false},
+		{"GET", "/dl/file.txt", false},
+		{"POST", "/dl/file.txt", false},
 		{"POST", "/t", true},
 		{"GET", "/t", false},
 		{"POST", "/api/t", true},
 		{"POST", "/api/t/delete", true},
-		{"POST", "/api/files/delete", true},
+		{"POST", "/api/files/delete", false},
+		{"POST", "/api/files/upload", false},
 		{"POST", "/v1/agentproxy/chat/completions", true},
 		{"GET", "/v1/agentproxy/models", true},
 		{"OPTIONS", "/v1/agentproxy/chat/completions", false},
-		{"GET", "/api/files/list", true},
-		// prefix-only path: pins the /api/files/ rule itself, not just the
-		// single endpoint that also matched the old equality check
-		{"GET", "/api/files/upload", true},
-		{"GET", "/api/files/", true},
+		{"GET", "/api/files/list", false},
+		{"GET", "/api/files/upload", false},
+		{"GET", "/api/files/", false},
 		{"GET", "/vnstat", false},
 		{"GET", "/", false},
 	}
@@ -82,7 +85,7 @@ func TestNeedsAuthDefaultsToDenyWrites(t *testing.T) {
 	enableTestAuth(t)
 	protected := []struct{ method, path string }{
 		{"POST", "/some/new/route"},
-		{"PUT", "/upload"},
+		{"PUT", "/api/t/1"},
 		{"DELETE", "/api/t/1"},
 		{"PATCH", "/healthz"},
 		{"POST", "/api/dns/query"},
@@ -187,7 +190,7 @@ func TestMuxRejectsUnauthorizedWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader("x"))
+	req := httptest.NewRequest(http.MethodPost, "/api/t", strings.NewReader("x"))
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
 	if rr.Code != http.StatusUnauthorized && rr.Code != http.StatusFound {

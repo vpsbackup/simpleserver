@@ -83,11 +83,11 @@ func TestStaticNoDirFS(t *testing.T) {
 	}
 }
 
-// TestStaticNoDirFSPrefixedMount covers the /dl/ shape: the inner FileServer is
-// mounted behind http.StripPrefix, so the request path still carries "/dl/"
-// while the filesystem below it does not. The index lookup must happen below
-// the mount, otherwise /dl/<dir>/ looks for dl/<dir>/index.html and every
-// upload subdirectory with an index.html answers 404.
+// TestStaticNoDirFSPrefixedMount covers a prefixed mount shape: the inner
+// FileServer is mounted behind http.StripPrefix, so the request path still
+// carries the prefix while the filesystem below it does not. The index lookup
+// must happen below the mount, otherwise /files/<dir>/ looks for
+// files/<dir>/index.html and every subdirectory with an index.html answers 404.
 func TestStaticNoDirFSPrefixedMount(t *testing.T) {
 	root := t.TempDir()
 	write := func(rel, content string) {
@@ -104,7 +104,7 @@ func TestStaticNoDirFSPrefixedMount(t *testing.T) {
 
 	fs := http.Dir(root)
 	srv := httptest.NewServer(staticNoDirFS{
-		http.StripPrefix("/dl/", http.FileServer(fs)), fs, "/dl/",
+		http.StripPrefix("/files/", http.FileServer(fs)), fs, "/files/",
 	})
 	defer srv.Close()
 
@@ -113,12 +113,12 @@ func TestStaticNoDirFSPrefixedMount(t *testing.T) {
 		code int
 		body string
 	}{
-		{"/dl/withindex/", 200, "sub-index"},
-		{"/dl/empty/", 404, ""},
-		{"/dl/empty/f.txt", 200, "file-content"},
-		{"/dl/nope.txt", 404, ""},
+		{"/files/withindex/", 200, "sub-index"},
+		{"/files/empty/", 404, ""},
+		{"/files/empty/f.txt", 200, "file-content"},
+		{"/files/nope.txt", 404, ""},
 		// the mount root has no index.html: still no listing
-		{"/dl/", 404, ""},
+		{"/files/", 404, ""},
 	}
 	for _, c := range cases {
 		resp, err := http.Get(srv.URL + c.path)

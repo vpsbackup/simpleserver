@@ -149,6 +149,14 @@ func needsAuth(r *http.Request) bool {
 		return r.Method != http.MethodOptions
 	}
 
+	// /upload, /dl and /api/files/* are deliberately public: uploading,
+	// downloading, listing and deleting files need no login, so every method on
+	// them skips the auth gate.
+	if path == "/upload" || path == "/dl" || strings.HasPrefix(path, "/dl/") ||
+		strings.HasPrefix(path, "/api/files/") {
+		return false
+	}
+
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return protectedReadPath(path)
@@ -158,13 +166,9 @@ func needsAuth(r *http.Request) bool {
 }
 
 // protectedReadPath lists the read-only endpoints that still expose private
-// data (file names/sizes, future trace snapshots) and therefore need a login.
+// data (trace snapshots) and therefore need a login.
 func protectedReadPath(path string) bool {
 	switch {
-	// The whole prefix is private: /api/files/list, delete and upload all expose
-	// or mutate upload state, so matching the prefix is what protects them.
-	case strings.HasPrefix(path, "/api/files/"):
-		return true
 	case path == "/tracer":
 		return true
 	default:
@@ -619,7 +623,6 @@ func DilfishHandler(w http.ResponseWriter, r *http.Request) {
         <p class="lead">登录状态有效。你可以进入工具页，或在这里登出。</p>
         <div class="links">
           <a href="/agent.html">AI 助手<span>对话与模型代理</span></a>
-          <a href="/upload">上传 · 文件<span>文件上传与管理</span></a>
           <a href="/t">留言<span>临时记事板</span></a>
           <a href="/dns.html">DNS 工具<span>解析与追踪</span></a>
           <a href="/status.html">状态<span>机器与流量监控</span></a>
@@ -631,7 +634,7 @@ func DilfishHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		msg := r.URL.Query().Get("err")
 		b.WriteString(`        <h1>登录</h1>
-        <p class="lead">这是站点私有入口。验证通过后可使用上传、留言和 AI 代理。</p>
+        <p class="lead">这是站点私有入口。验证通过后可使用留言和 AI 代理。</p>
 `)
 		if msg != "" {
 			b.WriteString(`        <div class="auth-error">` + html.EscapeString(msg) + `</div>
