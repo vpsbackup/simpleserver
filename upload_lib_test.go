@@ -99,6 +99,53 @@ func TestListFilesUsesCacheOnlyAndSchedulesWarm(t *testing.T) {
 	}
 }
 
+func TestListFilesIncludesTopLevelDirsOnly(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "top.txt"), []byte("12345"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "sub", "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "inner.txt"), []byte("nested-file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	u := NewUploadService("https://example.test/dl/", dir, "", 1024, 1024*1024, NeverExpire, 5)
+	list, total, err := u.ListFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the regular file at the top level contributes to total_size.
+	if total != 5 {
+		t.Fatalf("total=%d want 5 (dirs and nested files excluded)", total)
+	}
+	if len(list) != 2 {
+		t.Fatalf("len=%d want 2 (top.txt + sub, nested must not recurse): %#v", len(list), list)
+	}
+
+	var foundSub, foundTop bool
+	for _, f := range list {
+		switch f.Name {
+		case "sub":
+			foundSub = true
+			if !f.IsDir || f.MD5 != "" || f.Size != 0 || f.URL != "https://example.test/dl/sub/" {
+				t.Fatalf("bad dir row: %#v", f)
+			}
+		case "top.txt":
+			foundTop = true
+			if f.IsDir || f.Size != 5 || f.URL != "https://example.test/dl/top.txt" {
+				t.Fatalf("bad file row: %#v", f)
+			}
+		default:
+			t.Fatalf("unexpected entry %q; nested file or dir was listed", f.Name)
+		}
+	}
+	if !foundSub || !foundTop {
+		t.Fatalf("missing rows: sub=%v top=%v", foundSub, foundTop)
+	}
+}
+
 func TestWriteFileWarmsMD5CacheAndDeleteClears(t *testing.T) {
 	dir := t.TempDir()
 	u := NewUploadService("https://example.test/dl/", dir, "", 1024, 1024*1024, NeverExpire, 5)

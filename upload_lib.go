@@ -297,9 +297,14 @@ type UploadedFileInfo struct {
 	ModTime time.Time `json:"modtime"`
 	URL     string    `json:"url"`
 	MD5     string    `json:"md5"`
+	// IsDir marks a subdirectory entry. Directory rows have no MD5 and do not
+	// count toward total_size; their URL ends with "/".
+	IsDir bool `json:"is_dir"`
 }
 
-// ListFiles read the upload dir from disk, newest first.
+// ListFiles read the top level of the upload dir from disk, newest first.
+// Subdirectories are listed as rows (one level only, no recursion) so the
+// manager can show them; only regular files contribute to total_size.
 // MD5 comes only from the in-memory cache (filled at startup / after upload in background);
 // a cache miss returns an empty md5 and schedules a background warm instead of blocking.
 func (u *UploaderService) ListFiles() ([]UploadedFileInfo, int64, error) {
@@ -311,12 +316,18 @@ func (u *UploaderService) ListFiles() ([]UploadedFileInfo, int64, error) {
 	var total int64
 	var needWarm bool
 	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
 		info, err := e.Info()
 		if err != nil {
 			log.Println("file info error:", e.Name(), err)
+			continue
+		}
+		if e.IsDir() {
+			out = append(out, UploadedFileInfo{
+				Name:    e.Name(),
+				ModTime: info.ModTime(),
+				URL:     u.BaseURL + e.Name() + "/",
+				IsDir:   true,
+			})
 			continue
 		}
 		sum, ok := u.cachedMD5(e.Name(), info.Size(), info.ModTime())
@@ -756,7 +767,7 @@ func GetUploadPage(title, path string) string {
   }
 
   function render(files, total) {
-    countEl.textContent = '共 ' + files.length + ' 个文件 · ' + humanSize(total);
+    countEl.textContent = '共 ' + files.length + ' 项 · ' + humanSize(total);
     if (!files.length) {
       listEl.innerHTML = '<div class="empty">还没有文件，传一个吧</div>';
       return;
@@ -765,6 +776,15 @@ func GetUploadPage(title, path string) string {
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
       var name = escapeHtml(f.name);
+      if (f.is_dir) {
+        html += '<article class="card file-card" data-name="' + name + '">'
+          + '<div class="file-top"><span>' + escapeHtml(fmtTime(f.modtime)) + '</span><span>目录</span></div>'
+          + '<div class="file-title"><a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">' + name + '/</a></div>'
+          + '<div class="msg-actions">'
+          + '<a class="btn" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">打开</a>'
+          + '</div></article>';
+        continue;
+      }
       html += '<article class="card file-card" data-name="' + name + '" data-md5="' + escapeHtml(f.md5 || '') + '">'
         + '<div class="file-top"><span>' + escapeHtml(fmtTime(f.modtime)) + '</span><span>' + humanSize(f.size) + '</span></div>'
         + '<div class="file-title"><a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">' + name + '</a></div>'

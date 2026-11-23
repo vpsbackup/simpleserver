@@ -24,7 +24,7 @@
 | 端点 | 说明 | 鉴权 |
 |---|---|---|
 | `GET /api/t/list`、`POST /api/t`、`POST /api/t/delete` | 留言板增删查 | 读公开 / 写需登录 |
-| `GET /api/files/list`、`POST /api/files/delete`、`POST /api/files/upload` | 上传目录文件列表 / 删除 / 上传 | 公开 |
+| `GET /api/files/list`、`POST /api/files/delete`、`POST /api/files/upload` | 上传目录列表（一层文件 + 目录）/ 删除 / 上传 | 公开 |
 | `GET /api/dns/query?name=&type=&resolver=` | 单次 DNS 递归查询 | 公开 |
 | `GET /api/dns/trace?name=&type=` | DNS 迭代追踪（根 → TLD → 权威） | 公开 |
 | `GET /healthz` | 存活 + 版本 + 主机/内存/磁盘/流量/证书到期（探针友好）；匿名返回 `ok`/`uptime`/`vcs_revision`，host/disks/cert 详情需登录或 `X-Site-Token` | 公开（详情鉴权） |
@@ -41,8 +41,13 @@
 - 有 `index.html` 的目录（含站点根 `/`）正常返回该页；
 - 普通文件请求（如 `/agent.html`）不受影响。
 
-上传目录 `/dl/` 不走 `staticNoDirFS`，直接用 `http.FileServer` 的默认行为：
-目录列表、`Content-Type`、`Content-Disposition` 都由 Go 标准库决定。
+上传目录 `/dl/` 同样用 `staticNoDirFS` 包装，因此：
+
+- `/dl/` 及没有 `index.html` 的子目录（如 `/dl/somedir/`）返回 404，不可枚举；
+- `/dl/<文件名>`、`/dl/<目录>/index.html` 正常返回，`Content-Type` 用 Go 标准库
+  默认值，不再强制 `Content-Disposition`；
+- `GET /api/files/list` 只列上传目录的**一层**条目：普通文件和子目录（`is_dir:
+  true`，`url` 以 `/` 结尾），不递归；`total_size` 只统计普通文件。
 
 `/upload`、`/dl/` 和 `/api/files/*` 全部不做鉴权，任何人都能上传、下载、列出和
 删除文件；其余写操作和 `/tracer`、`/v1/agentproxy/*` 仍需登录。

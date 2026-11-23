@@ -118,9 +118,14 @@ func InitMux() (*MuxService, error) {
 	// Eagerly build uploader so MD5 cache warm starts at process boot, not first /upload hit.
 	if Cfg.UploadDir != "" {
 		getUploader()
-		// /dl/ 直接指向上传目录，目录列表、Content-Type、Content-Disposition
-		// 全部交给 http.FileServer 的默认行为处理。
-		mux.Handle("/dl/", http.StripPrefix("/dl/", http.FileServer(http.Dir(Cfg.UploadDir))))
+		// /dl/ 指向上传目录：目录请求仍返回 404（不生成目录列表），文件由
+		// http.FileServer 按 Go 默认 Content-Type 伺服，不再强制下载语义。
+		ud := http.Dir(Cfg.UploadDir)
+		mux.Handle("/dl/", staticNoDirFS{
+			http.StripPrefix("/dl/", http.FileServer(ud)),
+			ud,
+			"/dl/",
+		})
 	}
 	mux.HandleFunc("/v1/agentproxy/", AgentProxy)
 	mux.HandleFunc("/login", LoginHandler)
