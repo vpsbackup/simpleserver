@@ -74,10 +74,10 @@ go test -count=1 ./...   # 全部离线，不打真实网络
 
 ## 部署
 
-八台机器（arm / ddeb / ats / hka / lsa / lse / lss / lsu），本地一键：
+七台机器（arm / ddeb / ats / hka / lse / lss / lsu），本地一键：
 
 ```sh
-./deploy_all.sh all      # 依序 arm → ddeb → ats → hka → lsa → lse → lss → lsu
+./deploy_all.sh all      # 依序 arm → ddeb → ats → hka → lse → lss → lsu
 ./deploy_all.sh arm      # 单台
 ./deploy_all.sh verify   # 只读校验各台 revision 是否等于本地 HEAD
 ```
