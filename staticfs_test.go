@@ -36,7 +36,7 @@ func newStaticTestDir(t *testing.T) string {
 func TestStaticNoDirFS(t *testing.T) {
 	root := newStaticTestDir(t)
 	fs := http.Dir(root)
-	srv := httptest.NewServer(staticNoDirFS{http.FileServer(fs), fs, ""})
+	srv := httptest.NewServer(staticNoDirFS{handler: http.FileServer(fs), fs: fs, prefix: ""})
 	defer srv.Close()
 
 	cases := []struct {
@@ -104,7 +104,7 @@ func TestStaticNoDirFSPrefixedMount(t *testing.T) {
 
 	fs := http.Dir(root)
 	srv := httptest.NewServer(staticNoDirFS{
-		http.StripPrefix("/files/", http.FileServer(fs)), fs, "/files/",
+		handler: http.StripPrefix("/files/", http.FileServer(fs)), fs: fs, prefix: "/files/",
 	})
 	defer srv.Close()
 
