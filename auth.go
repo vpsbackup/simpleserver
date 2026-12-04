@@ -740,5 +740,11 @@ func redactHeaders(h http.Header) http.Header {
 	if out.Get("X-Api-Key") != "" {
 		out.Set("X-Api-Key", "[redacted]")
 	}
+	if out.Get("Api-Key") != "" {
+		out.Set("Api-Key", "[redacted]")
+	}
+	if out.Get("X-Goog-Api-Key") != "" {
+		out.Set("X-Goog-Api-Key", "[redacted]")
+	}
 	return out
 }

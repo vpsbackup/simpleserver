@@ -71,6 +71,30 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	start := time.Now()
+	sw := &llmStatusWriter{ResponseWriter: w}
+	w = sw
+
+	var (
+		model          string
+		stream         bool
+		reqBytes       int
+		upstreamHost   string
+		upstreamStatus int
+		rejectReason   string
+	)
+	defer func() {
+		status := sw.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		log.Printf("llmproxy: %s %s model=%q stream=%t req_bytes=%d status=%d dur_ms=%d upstream=%s upstream_status=%d req_id=%q conv=%q ip=%q err=%q",
+			r.Method, r.URL.Path, model, stream, reqBytes, status,
+			time.Since(start).Milliseconds(), upstreamHost, upstreamStatus,
+			r.Header.Get("X-Request-Id"), r.Header.Get("X-Conversation-Id"),
+			llmClientAddr(r), rejectReason)
+	}()
+
 	setCORS(w, r)
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
@@ -78,6 +102,7 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !llmProxyAuthorized(r) {
+		rejectReason = "invalid_key"
 		writeLLMError(w, http.StatusUnauthorized, "invalid or missing API key", "authentication_error", "invalid_api_key")
 		return
 	}
@@ -85,6 +110,7 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case LLMModelsPath:
 		if r.Method != http.MethodGet {
+			rejectReason = "method_not_allowed"
 			writeLLMError(w, http.StatusMethodNotAllowed, "method not allowed", "invalid_request_error", "method_not_allowed")
 			return
 		}
@@ -92,6 +118,7 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	case LLMChatPath, LLMResponsesPath:
 		if r.Method != http.MethodPost {
+			rejectReason = "method_not_allowed"
 			writeLLMError(w, http.StatusMethodNotAllowed, "method not allowed", "invalid_request_error", "method_not_allowed")
 			return
 		}
@@ -102,20 +129,25 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 
 	body, err := llmProxyReadBody(r)
 	if err != nil {
+		rejectReason = "bad_body"
 		writeLLMError(w, http.StatusBadRequest, err.Error(), "invalid_request_error", "invalid_body")
 		return
 	}
-	if err := llmProxyValidateModel(body); err != nil {
+	reqBytes = len(body)
+	if model, stream, err = llmProxyValidateModel(body); err != nil {
+		rejectReason = "model_not_allowed"
 		writeLLMError(w, http.StatusBadRequest, err.Error(), "invalid_request_error", "model_not_allowed")
 		return
 	}
 
 	up, err := llmProxyUpstreamURL(cfg, r.URL.Path)
 	if err != nil {
+		rejectReason = "upstream_misconfigured"
 		log.Printf("llmproxy upstream config error: %v", err)
 		writeLLMError(w, http.StatusInternalServerError, "upstream misconfigured", "server_error", "upstream_misconfigured")
 		return
 	}
+	upstreamHost = up.Host
 
 	// Replace the body we consumed during model validation.
 	r.Body = io.NopCloser(bytes.NewReader(body))
@@ -127,6 +159,10 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 		Transport: llmProxyGetTransport(),
 		// -1 flushes every write, so SSE tokens reach the client immediately.
 		FlushInterval: -1,
+		ModifyResponse: func(resp *http.Response) error {
+			upstreamStatus = resp.StatusCode
+			return nil
+		},
 		Director: func(req *http.Request) {
 			req.URL.Scheme = up.Scheme
 			req.URL.Host = up.Host
@@ -156,11 +192,49 @@ func LLMProxy(w http.ResponseWriter, r *http.Request) {
 			}
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			rejectReason = "upstream_error"
 			log.Printf("llmproxy upstream error: %v", err)
 			writeLLMError(w, http.StatusBadGateway, "upstream error", "upstream_error", "bad_gateway")
 		},
 	}
 	proxy.ServeHTTP(w, r)
+}
+
+// llmStatusWriter captures the response status for the request log.
+type llmStatusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *llmStatusWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *llmStatusWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *llmStatusWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *llmStatusWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func llmClientAddr(r *http.Request) string {
+	if ip := r.Header.Get("X-Real-Ip"); ip != "" {
+		return ip
+	}
+	return r.RemoteAddr
 }
 
 func llmProxyAuthorized(r *http.Request) bool {
@@ -206,23 +280,24 @@ func llmProxyReadBody(r *http.Request) ([]byte, error) {
 	return b, nil
 }
 
-func llmProxyValidateModel(body []byte) error {
+func llmProxyValidateModel(body []byte) (string, bool, error) {
 	if len(body) == 0 {
-		return errors.New("empty request body")
+		return "", false, errors.New("empty request body")
 	}
 	var probe struct {
-		Model string `json:"model"`
+		Model  string `json:"model"`
+		Stream bool   `json:"stream"`
 	}
 	if err := json.Unmarshal(body, &probe); err != nil {
-		return errors.New("request body is not valid JSON")
+		return "", false, errors.New("request body is not valid JSON")
 	}
 	if probe.Model == "" {
-		return errors.New("missing model")
+		return "", probe.Stream, errors.New("missing model")
 	}
 	if !llmProxyModelAllowed(probe.Model) {
-		return fmt.Errorf("model %q is not allowed; allowed: %s", probe.Model, strings.Join(Cfg.LLMProxy.AllowedModels, ", "))
+		return probe.Model, probe.Stream, fmt.Errorf("model %q is not allowed; allowed: %s", probe.Model, strings.Join(Cfg.LLMProxy.AllowedModels, ", "))
 	}
-	return nil
+	return probe.Model, probe.Stream, nil
 }
 
 func llmProxyModelAllowed(model string) bool {

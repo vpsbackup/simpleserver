@@ -308,6 +308,39 @@ func TestValidateLLMProxyConfig(t *testing.T) {
 	}
 }
 
+func TestLLMProxyStreamsSSE(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, "data: one\n\n")
+		w.(http.Flusher).Flush()
+		io.WriteString(w, "data: two\n\n")
+		w.(http.Flusher).Flush()
+	}))
+	t.Cleanup(upstream.Close)
+
+	withLLMProxy(t, LLMProxyConfig{
+		Upstream:      upstream.URL,
+		UpstreamKey:   "real-upstream-key",
+		ClientKeys:    []string{"client-key"},
+		AllowedModels: []string{"deepseek-v4.1-flash"},
+		TimeoutS:      30,
+	})
+
+	req := httptest.NewRequest(http.MethodPost, LLMChatPath, strings.NewReader(`{"model":"deepseek-v4.1-flash","stream":true}`))
+	req.Header.Set("Authorization", "Bearer client-key")
+	rr := httptest.NewRecorder()
+	LLMProxy(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "data: one") || !strings.Contains(body, "data: two") {
+		t.Fatalf("SSE body incomplete: %q", body)
+	}
+}
+
 func TestInitMuxRegistersLLMProxy(t *testing.T) {
 	upstream, cap := newCapturedUpstream(t)
 	old := Cfg
