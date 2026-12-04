@@ -2,12 +2,12 @@
 # simpleserver 多机部署脚本（本地运行，不进服务器）
 #
 # 用法:
-#   ./deploy_all.sh arm | ddeb | ats | hka | lse | lss | lsu   部署单台
-#   ./deploy_all.sh all          依序部署 arm → ddeb → ats → hka → lse → lss → lsu
+#   ./deploy_all.sh arm | ddeb | ats | hka | lss   部署单台
+#   ./deploy_all.sh all          依序部署 arm → ddeb → ats → hka → lss
 #   ./deploy_all.sh verify       只校验所有机器 /healthz revision 是否等于本地 HEAD，不部署
 #
 # 说明:
-#   - 跳板: 本机只直连 arm 和 ddeb；ats/hka/lse/lss/lsu 都经 ddeb 二跳
+#   - 跳板: 本机只直连 arm 和 ddeb；ats/hka/lss 都经 ddeb 二跳
 #   - 代码同步: 所有机器都在机上 git pull --ff-only（需要各机对 GitHub 有拉取权限；
 #     首次部署没有 checkout 时会自动 clone）
 #   - 编译: 各机 /usr/local/go/bin/go build -o /root/vps/www/simpleserver .
@@ -25,7 +25,7 @@ CHECKOUT=/root/go/src/simpleserver
 RUNTIME=/root/vps/www
 LOCAL_HEAD=$(git rev-parse HEAD)
 # 这些机器本机不可达，统一经 ddeb 二跳
-DDEB_JUMP_HOSTS=(ats hka lse lss lsu)
+DDEB_JUMP_HOSTS=(ats hka lss)
 
 # host_domain <host> — 各机 /healthz 域名；只有 ddeb 的域名前缀不同（deb）
 host_domain() {
@@ -114,7 +114,7 @@ $restart_part
 EOF
 }
 
-# deploy_via_ddeb <host> — 经 ddeb 跳板：机上 git pull + build + 重启（ats/hka/lse/lss/lsu 通用）
+# deploy_via_ddeb <host> — 经 ddeb 跳板：机上 git pull + build + 重启（ats/hka/lss 通用）
 deploy_via_ddeb() {
   local host=$1
   log "部署 $host (经 ddeb 跳板, git pull + build + 重启)"
@@ -129,7 +129,7 @@ EOF
 case "$1" in
 arm)  deploy_arm;  verify_host "$(host_domain arm)" ;;
 ddeb) deploy_ddeb; verify_host "$(host_domain ddeb)" ;;
-ats | hka | lse | lss | lsu)
+ats | hka | lss)
   deploy_via_ddeb "$1"
   verify_host "$(host_domain "$1")" "" ddeb
   ;;
@@ -150,7 +150,7 @@ verify)
   print -P " %F{blue}本地 HEAD:%f ${LOCAL_HEAD:0:8}"
   ;;
 *)
-  print "用法: $0 arm|ddeb|ats|hka|lse|lss|lsu|all|verify"
+  print "用法: $0 arm|ddeb|ats|hka|lss|all|verify"
   exit 1
   ;;
 esac

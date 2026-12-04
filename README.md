@@ -124,10 +124,10 @@ tools/instabox-build.sh -run LLM -v  # 额外参数传给 go test
 
 ## 部署
 
-七台机器（arm / ddeb / ats / hka / lse / lss / lsu），本地一键：
+五台机器（arm / ddeb / ats / hka / lss），本地一键：
 
 ```sh
-./deploy_all.sh all      # 依序 arm → ddeb → ats → hka → lse → lss → lsu
+./deploy_all.sh all      # 依序 arm → ddeb → ats → hka → lss
 ./deploy_all.sh arm      # 单台
 ./deploy_all.sh verify   # 只读校验各台 revision 是否等于本地 HEAD
 ```

@@ -33,7 +33,7 @@ tools/instabox-build.sh
 
 ```sh
 ./deploy_all.sh arm      # 单台
-./deploy_all.sh all      # arm → ddeb → ats → hka → lse → lss → lsu
+./deploy_all.sh all      # arm → ddeb → ats → hka → lss
 ```
 
 本机只直连 arm 和 ddeb，其余机器都经 ddeb 二跳。
