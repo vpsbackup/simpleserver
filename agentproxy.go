@@ -164,5 +164,5 @@ func setCORS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-upstream-base, HTTP-Referer, X-Title")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key, x-upstream-base, x-opencode-session, HTTP-Referer, X-Title")
 }

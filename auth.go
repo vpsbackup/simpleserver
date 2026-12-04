@@ -149,6 +149,12 @@ func needsAuth(r *http.Request) bool {
 		return r.Method != http.MethodOptions
 	}
 
+	// The LLM gateway authenticates with its own client key, so the site login
+	// must not intercept it.
+	if Cfg.LLMProxy.Enabled && isLLMProxyPath(path) {
+		return false
+	}
+
 	// /upload, /dl and /api/files/* are deliberately public: uploading,
 	// downloading, listing and deleting files need no login, so every method on
 	// them skips the auth gate.
@@ -730,6 +736,9 @@ func redactHeaders(h http.Header) http.Header {
 	}
 	if out.Get("X-Site-Token") != "" {
 		out.Set("X-Site-Token", "[redacted]")
+	}
+	if out.Get("X-Api-Key") != "" {
+		out.Set("X-Api-Key", "[redacted]")
 	}
 	return out
 }

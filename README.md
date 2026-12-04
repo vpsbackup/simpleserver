@@ -33,6 +33,51 @@
 `X-Site-Token: <auth_password>`（curl 友好）。未登录的浏览器写请求会 302 到
 `/dilfish.html`。
 
+## LLM API 代理（换 key）
+
+`llm_proxy` 开启后，本服务充当 OpenAI 兼容网关：调用方用本地 key 访问，
+服务端校验后换成真实上游 key 转发。入口 key 与上游 key 不同，调用方拿不到
+真实 key。
+
+| 端点 | 说明 |
+|---|---|
+| `POST /v1/chat/completions` | OpenAI Chat Completions，透传请求/响应，支持 SSE |
+| `POST /v1/responses` | OpenAI Responses API，透传请求/响应，支持 SSE |
+| `GET /v1/models` | 只返回 `allowed_models` 中的模型，不请求上游 |
+
+鉴权：`Authorization: Bearer <client_keys 中的任意一个>` 或
+`X-Api-Key: <key>`。缺失或错误返回 401。模型名必须在 `allowed_models` 中，
+否则返回 400 且不会请求上游（当前默认只允许 `deepseek-v4.1-flash`）。
+
+对需要特殊 header 的上游（例如 OpenCode Go）自动处理：
+
+- `user_agent` 会覆盖客户端 UA（OpenCode Go 要求客户端标识自己）；
+- `extra_headers` 里的 header 只在**调用方没带**时补上，例如
+  `x-opencode-session`：调用方自己带了就原样透传，没带才用配置的稳定值。
+
+上游地址按 `upstream + /v1/...` 拼接，`upstream` 不含 `/v1`。OpenCode Go 的
+API 地址是 `https://opencode.ai/inference/go/openai/v1/chat/completions`，所以
+`upstream` 写 `https://opencode.ai/inference/go/openai`；普通 OpenAI 兼容上游
+写 `https://api.example.com` 即可。
+
+```jsonc
+"llm_proxy": {
+  "enabled": true,
+  "upstream": "https://opencode.ai/inference/go/openai",
+  "upstream_key": "oc_sk_real_upstream_key",
+  "client_keys": ["sk-my-local-key"],
+  "allowed_models": ["deepseek-v4.1-flash"],
+  "user_agent": "simpleserver-llmproxy/1.0",
+  "extra_headers": {
+    "x-opencode-session": "ses_simpleserver"
+  },
+  "timeout_s": 600
+}
+```
+
+`/v1/agentproxy/*` 是给本站浏览器页面用的另一个代理（由前端提供
+`x-upstream-base`），与这个换 key 网关互相独立。
+
 ## 静态文件与目录列表策略
 
 `static_dir` 指向的目录由 `staticNoDirFS`（见 `staticfs.go`）伺服：
@@ -67,10 +112,15 @@
 
 ## 开发与测试
 
+编译和单测都在 instabox 的 `ib` 上跑，**本机不跑 `go build` / `go test`**：
+
 ```sh
-go build ./...
-go test -count=1 ./...   # 全部离线，不打真实网络
+tools/instabox-build.sh            # 同步代码 + go build ./... + go test -count=1 ./...
+tools/instabox-build.sh -run LLM -v  # 额外参数传给 go test
 ```
+
+开发流程见 [`AGENTS.md`](AGENTS.md)，盒子规格、同步原理和手动命令见
+[`INSTABOX.md`](INSTABOX.md)。测试全部离线，不打真实网络。
 
 ## 部署
 

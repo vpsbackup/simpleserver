@@ -25,6 +25,22 @@
     "openrouter.ai",
     "api.fake-llm.example"
   ],
+  "llm_proxy": {
+    "enabled": false,
+    "upstream": "https://opencode.ai/inference/go/openai",
+    "upstream_key": "oc_sk_replace_me",
+    "client_keys": [
+      "sk-local-replace-me"
+    ],
+    "allowed_models": [
+      "deepseek-v4.1-flash"
+    ],
+    "user_agent": "simpleserver-llmproxy/1.0",
+    "extra_headers": {
+      "x-opencode-session": "ses_replace_me"
+    },
+    "timeout_s": 600
+  },
   "mongo_uri": "mongodb://demo_user:demo_pass_change_me@127.0.0.1:27017/?authSource=admin",
   "mongo_db": "simpleserver_demo",
   "mongo_coll": "messages",

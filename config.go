@@ -11,34 +11,35 @@ import (
 
 // Config is loaded from JSON (snake_case). Omitted keys keep defaults from defaultConfig().
 type Config struct {
-	BehindNginx        bool     `json:"behind_nginx"`
-	Port               int      `json:"port"`
-	Domain             string   `json:"domain"`
-	Tcping             bool     `json:"tcping"`
-	Tcping6            bool     `json:"tcping6"`
-	Msg                bool     `json:"msg"`
-	Tracer             bool     `json:"tracer"`
-	EnableView         bool     `json:"enable_view"`
-	V4Fn               string   `json:"v4_fn"`
-	V6Fn               string   `json:"v6_fn"`
-	MaxSingleFileMB    int64    `json:"max_single_file_mb"`
-	MaxTotalFileGB     int64    `json:"max_total_file_gb"`
-	UdpPort            int      `json:"udp_port"`
-	TcpPort            int      `json:"tcp_port"`
-	UseQuic            bool     `json:"use_quic"`
-	QuicOnly           bool     `json:"quic_only"`
-	QuicAddr           string   `json:"quic_addr"`
-	QuicCertPath       string   `json:"quic_cert_path"`
-	QuicKeyPath        string   `json:"quic_key_path"`
-	AgentUpstreamHosts []string `json:"agent_upstream_hosts"`
-	MongoURI           string   `json:"mongo_uri"`
-	MongoDB            string   `json:"mongo_db"`
-	MongoColl          string   `json:"mongo_coll"`
-	UploadDir          string   `json:"upload_dir"`
-	StaticDir          string   `json:"static_dir"`
-	AuthPassword       string   `json:"auth_password"`
-	CookiePass         string   `json:"cookie_pass"`
-	AuthExpireS        int64    `json:"auth_expire_s"`
+	BehindNginx        bool           `json:"behind_nginx"`
+	Port               int            `json:"port"`
+	Domain             string         `json:"domain"`
+	Tcping             bool           `json:"tcping"`
+	Tcping6            bool           `json:"tcping6"`
+	Msg                bool           `json:"msg"`
+	Tracer             bool           `json:"tracer"`
+	EnableView         bool           `json:"enable_view"`
+	V4Fn               string         `json:"v4_fn"`
+	V6Fn               string         `json:"v6_fn"`
+	MaxSingleFileMB    int64          `json:"max_single_file_mb"`
+	MaxTotalFileGB     int64          `json:"max_total_file_gb"`
+	UdpPort            int            `json:"udp_port"`
+	TcpPort            int            `json:"tcp_port"`
+	UseQuic            bool           `json:"use_quic"`
+	QuicOnly           bool           `json:"quic_only"`
+	QuicAddr           string         `json:"quic_addr"`
+	QuicCertPath       string         `json:"quic_cert_path"`
+	QuicKeyPath        string         `json:"quic_key_path"`
+	AgentUpstreamHosts []string       `json:"agent_upstream_hosts"`
+	LLMProxy           LLMProxyConfig `json:"llm_proxy"`
+	MongoURI           string         `json:"mongo_uri"`
+	MongoDB            string         `json:"mongo_db"`
+	MongoColl          string         `json:"mongo_coll"`
+	UploadDir          string         `json:"upload_dir"`
+	StaticDir          string         `json:"static_dir"`
+	AuthPassword       string         `json:"auth_password"`
+	CookiePass         string         `json:"cookie_pass"`
+	AuthExpireS        int64          `json:"auth_expire_s"`
 }
 
 // Cfg is the process-wide config after LoadConfig.
@@ -70,6 +71,7 @@ func defaultConfig() Config {
 		QuicCertPath:       "/root/sh/cert.pem",
 		QuicKeyPath:        "/root/sh/priv.pem",
 		AgentUpstreamHosts: []string{"llmapi.qiniu.com", "llmapi.qiniu.io", "heilovehei.com", "openrouter.ai"},
+		LLMProxy:           defaultLLMProxyConfig(),
 		MongoURI:           "mongodb://localhost:27017",
 		MongoDB:            "msglist",
 		MongoColl:          "msg",
@@ -138,6 +140,11 @@ func validateConfig(cfg Config) error {
 	if cfg.QuicOnly && !cfg.UseQuic {
 		return fmt.Errorf("quic_only requires use_quic to be true")
 	}
+	if cfg.LLMProxy.Enabled {
+		if err := validateLLMProxyConfig(cfg.LLMProxy); err != nil {
+			return err
+		}
+	}
 	if cfg.AuthPassword != "" {
 		if cfg.CookiePass == "" {
 			return fmt.Errorf("cookie_pass is required when auth_password is set")
@@ -192,6 +199,13 @@ func logConfig(cfg Config) {
 	log.Println("QuicCertPath:", cfg.QuicCertPath)
 	log.Println("QuicKeyPath:", cfg.QuicKeyPath)
 	log.Println("AgentUpstreamHosts:", strings.Join(cfg.AgentUpstreamHosts, ","))
+	log.Println("LLMProxyEnabled:", cfg.LLMProxy.Enabled)
+	if cfg.LLMProxy.Enabled {
+		log.Println("LLMProxyUpstream:", cfg.LLMProxy.Upstream)
+		log.Println("LLMProxyAllowedModels:", strings.Join(cfg.LLMProxy.AllowedModels, ","))
+		log.Println("LLMProxyClientKeys:", len(cfg.LLMProxy.ClientKeys))
+		log.Println("LLMProxyUpstreamKeySet:", cfg.LLMProxy.UpstreamKey != "")
+	}
 	log.Println("MongoURI:", cfg.MongoURI)
 	log.Println("MongoDB:", cfg.MongoDB)
 	log.Println("MongoColl:", cfg.MongoColl)
@@ -262,6 +276,27 @@ Fields:
       Allowlist for /v1/agentproxy/ x-upstream-base Host.
       Matching: exact host or subdomain suffix (heilovehei.com allows cn3.heilovehei.com).
       Only https upstreams are accepted. Empty array denies all upstreams.
+  llm_proxy.enabled     bool     default false
+      Enable the key-swapping LLM gateway at /v1/chat/completions,
+      /v1/responses and /v1/models. It accepts a local client key and forwards
+      with the real upstream key.
+  llm_proxy.upstream    string
+      Base URL of the real OpenAI-compatible API, without /v1, e.g.
+      https://opencode.ai/inference/go/openai. Must be https when enabled.
+  llm_proxy.upstream_key string
+      Real upstream API key. Never returned to clients.
+  llm_proxy.client_keys []string
+      Caller keys accepted as "Authorization: Bearer <key>" or "X-Api-Key".
+      Empty denies every caller.
+  llm_proxy.allowed_models []string default ["deepseek-v4.1-flash"]
+      Models allowed through; any other model is rejected with HTTP 400.
+  llm_proxy.user_agent  string   default "simpleserver-llmproxy/1.0"
+      Upstream User-Agent. Empty keeps the caller's value.
+  llm_proxy.extra_headers object
+      Headers set on upstream requests only when the caller did not send them.
+      e.g. {"x-opencode-session":"ses_simpleserver"} for OpenCode Go.
+  llm_proxy.timeout_s   int      default 600
+      Upstream response-header timeout in seconds.
   mongo_uri             string   default "mongodb://localhost:27017"
       MongoDB URI used when msg is true.
   mongo_db              string   default "msglist"

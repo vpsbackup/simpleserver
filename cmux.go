@@ -67,7 +67,7 @@ func (s *MuxService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-HTTP3-Enable", "false")
 	}
 	log.Println("request proto is:", r.Proto)
-	if !originAllowed(r) {
+	if !originAllowed(r) && !(Cfg.LLMProxy.Enabled && isLLMProxyPath(r.URL.Path)) {
 		log.Println("cross-origin request rejected:", r.Method, r.URL.Path)
 		http.Error(w, "cross-origin request rejected", http.StatusForbidden)
 		return
@@ -129,6 +129,11 @@ func InitMux() (*MuxService, error) {
 		})
 	}
 	mux.HandleFunc("/v1/agentproxy/", AgentProxy)
+	if Cfg.LLMProxy.Enabled {
+		mux.HandleFunc(LLMChatPath, LLMProxy)
+		mux.HandleFunc(LLMResponsesPath, LLMProxy)
+		mux.HandleFunc(LLMModelsPath, LLMProxy)
+	}
 	mux.HandleFunc("/login", LoginHandler)
 	mux.HandleFunc("/logout", LogoutHandler)
 	mux.HandleFunc("/dilfish.html", DilfishHandler)
