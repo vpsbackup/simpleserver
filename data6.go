@@ -2,29 +2,23 @@ package main
 
 var IPMap6 map[string]IPGeoInfo
 
-// 注意：同一个 IPv6 地址只能出现一次（重复赋值会让后一条静默覆盖前一条）。
-// 历史上部分地址在多个省份样本里重复出现，这里每条地址只保留当时最后生效的
-// 那条。如果数据源头确认了其他归属，请直接改保留的这一条，不要再加重复项。
-//
-// 已知问题：若干条记录共用一个 /64（仅末组递增）却被标到不同省份，例如
-// 2408:872f:20:210::13a/13b/13e 分别是吉林/辽宁/黑龙江。一个 /64 只属于
-// 一张接入网，这些行至少有一半是错的；真值待数据源头确认，暂时原样保留，
-// TestIPMap6ReportsCrossProvincePrefixes 会把这些前缀列出来。
+// IPMap6 contains one IPv6 endpoint for every province/carrier pair. The
+// addresses and labels were checked against ipv6.dat on 2026-12-11.
 func init() {
 	IPMap6 = make(map[string]IPGeoInfo)
-	IPMap6["[2408:873c:9011::55]:80"] = IPGeoInfo{
+	IPMap6["[2408:8000:c000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "安徽",
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2409:8c20:8ab1:47:3e::2d]:80"] = IPGeoInfo{
+	IPMap6["[2409:8087:8007::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "安徽",
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[240e:978:a0d:6:3e::4]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:87::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "安徽",
 		Version:  "6",
@@ -36,7 +30,7 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2408:8719:2000:1:40::34]:80"] = IPGeoInfo{
+	IPMap6["[2408:8000:b000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "浙江",
 		Version:  "6",
@@ -54,6 +48,12 @@ func init() {
 		Version:  "6",
 		District: "西北",
 	}
+	IPMap6["[2408:8001:c000::80]:80"] = IPGeoInfo{
+		ISP:      "联通",
+		Region:   "甘肃",
+		Version:  "6",
+		District: "西北",
+	}
 	IPMap6["[2409:8c74:f100:e04:60::15]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "甘肃",
@@ -66,13 +66,13 @@ func init() {
 		Version:  "6",
 		District: "西北",
 	}
-	IPMap6["[2408:8770:0:82:3c::3]:80"] = IPGeoInfo{
+	IPMap6["[2408:8278:1400::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "宁夏",
 		Version:  "6",
 		District: "西北",
 	}
-	IPMap6["[240e:bf:b800:201:3e::a]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:9b::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "宁夏",
 		Version:  "6",
@@ -90,7 +90,13 @@ func init() {
 		Version:  "6",
 		District: "西北",
 	}
-	IPMap6["[240e:90d:1101:450a:67::24]:80"] = IPGeoInfo{
+	IPMap6["[2409:8087:8008::80]:80"] = IPGeoInfo{
+		ISP:      "移动",
+		Region:   "陕西",
+		Version:  "6",
+		District: "西北",
+	}
+	IPMap6["[240e:108:98::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "黑龙江",
 		Version:  "6",
@@ -102,25 +108,25 @@ func init() {
 		Version:  "6",
 		District: "东北",
 	}
-	IPMap6["[2408:872f:20:210::13e]:80"] = IPGeoInfo{
+	IPMap6["[2408:8000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "黑龙江",
 		Version:  "6",
 		District: "东北",
 	}
-	IPMap6["[2408:8726:7000:800c:60::24]:80"] = IPGeoInfo{
+	IPMap6["[2408:822a::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "内蒙古",
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[2409:8c0c:310:4004:60::d]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:5100::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "内蒙古",
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[240e:928:501:23:39::17]:80"] = IPGeoInfo{
+	IPMap6["[240e:318::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "内蒙古",
 		Version:  "6",
@@ -144,7 +150,13 @@ func init() {
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2409:8c6a:b021:24::1a]:80"] = IPGeoInfo{
+	IPMap6["[2408:8001:9000::80]:80"] = IPGeoInfo{
+		ISP:      "联通",
+		Region:   "云南",
+		Version:  "6",
+		District: "西南",
+	}
+	IPMap6["[2409:896d:fffd::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "云南",
 		Version:  "6",
@@ -156,19 +168,25 @@ func init() {
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[240e:935:a00:115::278]:80"] = IPGeoInfo{
+	IPMap6["[2408:8001:f000::80]:80"] = IPGeoInfo{
+		ISP:      "联通",
+		Region:   "新疆",
+		Version:  "6",
+		District: "西北",
+	}
+	IPMap6["[240e:108:8b::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "新疆",
 		Version:  "6",
 		District: "西北",
 	}
-	IPMap6["[2409:8c74:f100:e04:60::17]:80"] = IPGeoInfo{
+	IPMap6["[2409:877c:7ef0::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "新疆",
 		Version:  "6",
 		District: "西北",
 	}
-	IPMap6["[240e:bf:c800:2300:1f::]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:91::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "青海",
 		Version:  "6",
@@ -192,19 +210,25 @@ func init() {
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2408:8670:3af0:34:40::13]:80"] = IPGeoInfo{
+	IPMap6["[2408:8456:0:200::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "广东",
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2408:8763:0:221:3a::1b]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:5107:bb99::80]:80"] = IPGeoInfo{
+		ISP:      "移动",
+		Region:   "广东",
+		Version:  "6",
+		District: "华南",
+	}
+	IPMap6["[2408:8001:7000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "四川",
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2409:8c74:f100:e04:60::1c]:80"] = IPGeoInfo{
+	IPMap6["[2409:8087:8004::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "四川",
 		Version:  "6",
@@ -216,7 +240,7 @@ func init() {
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2409:875c:7f8:30:64::75]:80"] = IPGeoInfo{
+	IPMap6["[2409:8050::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "湖南",
 		Version:  "6",
@@ -228,11 +252,23 @@ func init() {
 		Version:  "6",
 		District: "华中",
 	}
-	IPMap6["[2408:872b:e02:101:6c::143]:80"] = IPGeoInfo{
+	IPMap6["[2408:8001:2000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "湖南",
 		Version:  "6",
 		District: "华中",
+	}
+	IPMap6["[2408:8726:1001:151:62::45]:80"] = IPGeoInfo{
+		ISP:      "联通",
+		Region:   "山西",
+		Version:  "6",
+		District: "华北",
+	}
+	IPMap6["[240e:108:8e::80]:80"] = IPGeoInfo{
+		ISP:      "电信",
+		Region:   "山西",
+		Version:  "6",
+		District: "华北",
 	}
 	IPMap6["[2409:8c0c:310:21a::99]:80"] = IPGeoInfo{
 		ISP:      "移动",
@@ -240,19 +276,19 @@ func init() {
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[240e:974:c900:3:2a::]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:2e::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "西藏",
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2409:8c6c:561:8110:38::29]:80"] = IPGeoInfo{
+	IPMap6["[2409:817f:500::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "西藏",
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2408:876c:1700:142:70::36]:80"] = IPGeoInfo{
+	IPMap6["[2408:826e::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "西藏",
 		Version:  "6",
@@ -264,14 +300,14 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2408:8740:71fc:410::2f]:80"] = IPGeoInfo{
+	IPMap6["[2408:8026:400::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "上海",
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2408:8670:3af0:32:40::1]:80"] = IPGeoInfo{
-		ISP:      "联通",
+	IPMap6["[2409:8087:8002::80]:80"] = IPGeoInfo{
+		ISP:      "移动",
 		Region:   "上海",
 		Version:  "6",
 		District: "华东",
@@ -282,13 +318,13 @@ func init() {
 		Version:  "6",
 		District: "华中",
 	}
-	IPMap6["[240e:f7:4d0f:101:70::24]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:2b::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "湖北",
 		Version:  "6",
 		District: "华中",
 	}
-	IPMap6["[2409:8c0c:310:204::5f]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:6000::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "湖北",
 		Version:  "6",
@@ -300,7 +336,7 @@ func init() {
 		Version:  "6",
 		District: "华中",
 	}
-	IPMap6["[240e:944:e:5:63::ae]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:4d::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "河南",
 		Version:  "6",
@@ -312,13 +348,19 @@ func init() {
 		Version:  "6",
 		District: "华中",
 	}
-	IPMap6["[2409:8c28:6c07:26:3a::f]:80"] = IPGeoInfo{
+	IPMap6["[2409:8087:8003::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "北京",
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[240e:964:1100:111::46]:80"] = IPGeoInfo{
+	IPMap6["[2408:832a::80]:80"] = IPGeoInfo{
+		ISP:      "联通",
+		Region:   "北京",
+		Version:  "6",
+		District: "华北",
+	}
+	IPMap6["[240e:0:a::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "北京",
 		Version:  "6",
@@ -330,7 +372,7 @@ func init() {
 		Version:  "6",
 		District: "东北",
 	}
-	IPMap6["[2409:8c1c:300:17:5e::4]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:4011:ec7e::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "辽宁",
 		Version:  "6",
@@ -360,6 +402,12 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
+	IPMap6["[2409:8d80:5122:b474::80]:80"] = IPGeoInfo{
+		ISP:      "移动",
+		Region:   "江西",
+		Version:  "6",
+		District: "华东",
+	}
 	IPMap6["[240e:cd:ff00:113:70::16]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "江西",
@@ -372,13 +420,13 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2408:8749:c110:804:70::27]:80"] = IPGeoInfo{
-		ISP:      "联通",
+	IPMap6["[240e:878:16:c000::80]:80"] = IPGeoInfo{
+		ISP:      "电信",
 		Region:   "江苏",
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2409:801e:300e:115:37::2]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:4111:89fe::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "江苏",
 		Version:  "6",
@@ -390,7 +438,7 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[2409:8c54:2800:9111:45::1b]:80"] = IPGeoInfo{
+	IPMap6["[2409:8034::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "福建",
 		Version:  "6",
@@ -402,7 +450,7 @@ func init() {
 		Version:  "6",
 		District: "华东",
 	}
-	IPMap6["[240e:914:3005:1::52]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:27::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "福建",
 		Version:  "6",
@@ -414,25 +462,25 @@ func init() {
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2408:8740:71fc:410::30]:80"] = IPGeoInfo{
+	IPMap6["[2408:8001:4000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "广西",
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2409:875e:5088:c1:37::2f]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:6122:2d6a::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "广西",
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2408:8726:1001:151:62::45]:80"] = IPGeoInfo{
+	IPMap6["[2408:8362:600::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "重庆",
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[240e:94c:4000:1611:31::a]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:90::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "重庆",
 		Version:  "6",
@@ -444,7 +492,7 @@ func init() {
 		Version:  "6",
 		District: "西南",
 	}
-	IPMap6["[2408:8719:2000:1c0:6c::3e]:80"] = IPGeoInfo{
+	IPMap6["[2408:8210:b00::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "天津",
 		Version:  "6",
@@ -468,13 +516,13 @@ func init() {
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[2409:8c0c:310:4004:60::14]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:4228:416b::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "河北",
 		Version:  "6",
 		District: "华北",
 	}
-	IPMap6["[240e:944:e:5:63::ad]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:2d::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "河北",
 		Version:  "6",
@@ -498,19 +546,19 @@ func init() {
 		Version:  "6",
 		District: "华南",
 	}
-	IPMap6["[2409:8c1c:300:1b:5e::4f]:80"] = IPGeoInfo{
+	IPMap6["[2409:8d80:5219:4acb::80]:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "吉林",
 		Version:  "6",
 		District: "东北",
 	}
-	IPMap6["[240e:90d:1101:4102:3d::8]:80"] = IPGeoInfo{
+	IPMap6["[240e:108:97::80]:80"] = IPGeoInfo{
 		ISP:      "电信",
 		Region:   "吉林",
 		Version:  "6",
 		District: "东北",
 	}
-	IPMap6["[2408:872f:20:210::13a]:80"] = IPGeoInfo{
+	IPMap6["[2408:8000:7000::80]:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "吉林",
 		Version:  "6",

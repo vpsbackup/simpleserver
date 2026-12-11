@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"net"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -164,44 +163,60 @@ func TestIPMapsRegionDistrictConsistent(t *testing.T) {
 	})
 }
 
-// TestIPMap6ReportsCrossProvincePrefixes is a report, not an assertion: the
-// table currently maps a few /64s to several provinces, which cannot be true
-// (one /64 is one subscriber network), but the source of truth is unconfirmed,
-// so the rows are kept as-is. Run with -v to see the list.
-func TestIPMap6ReportsCrossProvincePrefixes(t *testing.T) {
-	byPrefix := map[string]map[string][]string{}
+// TestIPMapsCoverEveryRegionISP makes the intended shape explicit: each table
+// must contain exactly one endpoint for every province/carrier pair.
+func TestIPMapsCoverEveryRegionISP(t *testing.T) {
+	check := func(t *testing.T, entries map[string]IPGeoInfo) {
+		t.Helper()
+		seen := make(map[string]string, len(entries))
+		for addr, info := range entries {
+			key := info.Region + "/" + info.ISP
+			if prev, ok := seen[key]; ok {
+				t.Errorf("duplicate %s endpoints: %s and %s", key, prev, addr)
+			}
+			seen[key] = addr
+		}
+		for region := range districtByRegion {
+			for _, isp := range []string{"联通", "移动", "电信"} {
+				key := region + "/" + isp
+				if _, ok := seen[key]; !ok {
+					t.Errorf("missing endpoint for %s", key)
+				}
+			}
+		}
+		if got, want := len(entries), len(districtByRegion)*3; got != want {
+			t.Errorf("entry count=%d, want %d", got, want)
+		}
+	}
+
+	t.Run("data.go", func(t *testing.T) { check(t, IPMap) })
+	t.Run("data6.go", func(t *testing.T) { check(t, IPMap6) })
+}
+
+// TestIPMap6NoCrossProvincePrefixes catches endpoints in one /64 that are
+// labelled as different provinces. A /64 is one subscriber network.
+func TestIPMap6NoCrossProvincePrefixes(t *testing.T) {
+	byPrefix := map[string]map[string]string{}
 	for addr, info := range IPMap6 {
 		host, _, err := net.SplitHostPort(addr)
 		if err != nil {
+			t.Errorf("bad key %q: %v", addr, err)
 			continue
 		}
-		labels := strings.Split(host, ":")
-		if len(labels) < 4 {
+		ip := net.ParseIP(host)
+		if ip == nil || ip.To4() != nil {
+			t.Errorf("%s: not an IPv6 address", addr)
 			continue
 		}
-		prefix := strings.Join(labels[:4], ":")
+		prefix := string(ip[:8])
 		if byPrefix[prefix] == nil {
-			byPrefix[prefix] = map[string][]string{}
+			byPrefix[prefix] = map[string]string{}
 		}
-		byPrefix[prefix][info.Region] = append(byPrefix[prefix][info.Region], addr)
+		byPrefix[prefix][info.Region] = addr
 	}
-
-	var prefixes []string
-	for prefix, regions := range byPrefix {
+	for _, regions := range byPrefix {
 		if len(regions) > 1 {
-			prefixes = append(prefixes, prefix)
+			t.Errorf("one /64 is mapped to multiple regions: %v", regions)
 		}
-	}
-	sort.Strings(prefixes)
-	if len(prefixes) == 0 {
-		return
-	}
-	for _, prefix := range prefixes {
-		regions := make([]string, 0, len(byPrefix[prefix]))
-		for region := range byPrefix[prefix] {
-			regions = append(regions, region)
-		}
-		sort.Strings(regions)
-		t.Logf("warning: /64 %s is mapped to %v; source data needs verification", prefix, regions)
 	}
 }

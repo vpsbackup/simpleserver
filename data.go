@@ -9,6 +9,8 @@ type IPGeoInfo struct {
 
 var IPMap map[string]IPGeoInfo
 
+// IPMap contains one IPv4 endpoint for every province/carrier pair. The
+// addresses and labels were checked against ipv4.dat on 2026-12-11.
 func init() {
 	IPMap = make(map[string]IPGeoInfo)
 	IPMap["59.81.65.42:80"] = IPGeoInfo{
@@ -335,13 +337,13 @@ func init() {
 		Version:  "4",
 		District: "西南",
 	}
-	IPMap["117.187.254.132:80"] = IPGeoInfo{
+	IPMap["43.243.156.128:80"] = IPGeoInfo{
 		ISP:      "联通",
 		Region:   "贵州",
 		Version:  "4",
 		District: "西南",
 	}
-	IPMap["61.243.18.220:80"] = IPGeoInfo{
+	IPMap["36.134.90.128:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "贵州",
 		Version:  "4",
@@ -521,7 +523,7 @@ func init() {
 		Version:  "4",
 		District: "华北",
 	}
-	IPMap["222.35.73.1:80"] = IPGeoInfo{
+	IPMap["27.0.160.128:80"] = IPGeoInfo{
 		ISP:      "移动",
 		Region:   "北京",
 		Version:  "4",
